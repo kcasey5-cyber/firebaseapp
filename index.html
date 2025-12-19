@@ -1,14 +1,163 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Hello World</title>
-  <link href='/style.css' rel='stylesheet'>
-</head>
-<body>
-  <h1>Hello, world!</h1>
-  <button onclick="console.log('hello');">Press me</button>
-  <script defer type="text/javascript" src="/main.js"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Firebase Studio Auth + Firestore</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        max-width: 700px;
+        margin: 30px auto;
+        padding: 0 16px;
+      }
+      h1 {
+        color: #ff6f00;
+      }
+      input {
+        padding: 8px;
+        margin: 4px 0;
+        width: 100%;
+      }
+      button {
+        padding: 8px 12px;
+        margin-top: 6px;
+        cursor: pointer;
+      }
+      .card {
+        border: 1px solid #ddd;
+        border-radius: 8px;
+        padding: 16px;
+        margin-top: 20px;
+      }
+      pre {
+        background: #f4f4f4;
+        padding: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Firebase Studio Demo</h1>
+    <p>Email/Password Authentication + Firestore</p>
+
+    <div class="card">
+      <h3>Authentication</h3>
+      <input id="email" type="email" placeholder="Email" />
+      <input id="password" type="password" placeholder="Password" />
+      <button id="signup">Sign Up</button>
+      <button id="signin">Sign In</button>
+      <button id="signout">Sign Out</button>
+      <p><strong>Status:</strong> <span id="status">Not signed in</span></p>
+    </div>
+
+    <div class="card">
+      <h3>Firestore</h3>
+      <input id="message" placeholder="Message to save" />
+      <button id="save">Save Message</button>
+      <button id="load">Load Messages</button>
+      <pre id="output">No data yet.</pre>
+    </div>
+
+    <script type="module">
+      /* 🔥 PASTE YOUR FIREBASE CONFIG HERE 🔥 */
+      const firebaseConfig = {
+        apiKey: "PASTE_HERE",
+        authDomain: "PASTE_HERE",
+        projectId: "PASTE_HERE",
+        storageBucket: "PASTE_HERE",
+        messagingSenderId: "PASTE_HERE",
+        appId: "PASTE_HERE",
+      };
+
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-app.js";
+      import {
+        getAuth,
+        createUserWithEmailAndPassword,
+        signInWithEmailAndPassword,
+        signOut,
+        onAuthStateChanged,
+      } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-auth.js";
+      import {
+        getFirestore,
+        collection,
+        addDoc,
+        serverTimestamp,
+        query,
+        orderBy,
+        limit,
+        getDocs,
+      } from "https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js";
+
+      const app = initializeApp(firebaseConfig);
+      const auth = getAuth(app);
+      const db = getFirestore(app);
+
+      const statusEl = document.getElementById("status");
+      const outputEl = document.getElementById("output");
+
+      onAuthStateChanged(auth, (user) => {
+        statusEl.textContent = user
+          ? `Signed in as ${user.email}`
+          : "Not signed in";
+      });
+
+      document.getElementById("signup").onclick = async () => {
+        try {
+          await createUserWithEmailAndPassword(
+            auth,
+            email.value,
+            password.value
+          );
+          outputEl.textContent = "User created";
+        } catch (e) {
+          outputEl.textContent = e.message;
+        }
+      };
+
+      document.getElementById("signin").onclick = async () => {
+        try {
+          await signInWithEmailAndPassword(
+            auth,
+            email.value,
+            password.value
+          );
+          outputEl.textContent = "Signed in";
+        } catch (e) {
+          outputEl.textContent = e.message;
+        }
+      };
+
+      document.getElementById("signout").onclick = async () => {
+        await signOut(auth);
+        outputEl.textContent = "Signed out";
+      };
+
+      document.getElementById("save").onclick = async () => {
+        if (!auth.currentUser) {
+          outputEl.textContent = "Sign in first";
+          return;
+        }
+        await addDoc(collection(db, "messages"), {
+          email: auth.currentUser.email,
+          message: message.value,
+          createdAt: serverTimestamp(),
+        });
+        outputEl.textContent = "Message saved";
+      };
+
+      document.getElementById("load").onclick = async () => {
+        const q = query(
+          collection(db, "messages"),
+          orderBy("createdAt", "desc"),
+          limit(10)
+        );
+        const snap = await getDocs(q);
+        outputEl.textContent = JSON.stringify(
+          snap.docs.map((d) => d.data()),
+          null,
+          2
+        );
+      };
+    </script>
+  </body>
 </html>
